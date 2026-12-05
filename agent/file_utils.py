@@ -7,7 +7,7 @@ def read_file_as_text(path: str, max_chars: int = 12000) -> str:
         return f"Fichier introuvable : {path}"
     suffix = p.suffix.lower()
     try:
-        if suffix in {".txt", ".md", ".csv", ".json", ".html", ".xml"}:
+        if suffix in {".txt", ".md", ".csv", ".json", ".html", ".xml", ".py"}:
             return p.read_text(encoding="utf-8", errors="replace")[:max_chars]
         if suffix == ".pdf":
             from pypdf import PdfReader

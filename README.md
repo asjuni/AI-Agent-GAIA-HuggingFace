@@ -1,122 +1,132 @@
 ---
-title: AI Agent GAIA - Hugging Face Agents Course
-emoji: 🤖
+title: GAIA Research Agent
+emoji: 🔎
 colorFrom: blue
 colorTo: indigo
-sdk: gradio
-sdk_version: 5.29.0
-app_file: app.py
+sdk: static
 pinned: false
 ---
 
-Consultez le README du projet pour les instructions d'installation et de configuration.
+# GAIA Research Agent
 
-# AI-Agent-GAIA-HuggingFace
+Interface statique Hugging Face pour le projet final Hugging Face Agents Course — Unit 4. Le navigateur sert uniquement les fichiers HTML, CSS et JavaScript. L'agent `smolagents` tourne dans une API Python séparée sur Cloud Run.
 
-Projet de départ pour le projet final **Hugging Face Agents Course – Unit 4**.
-L'agent répond au sous-ensemble de 20 questions GAIA Level 1, puis envoie les réponses à l'API officielle du cours.
+> **Aucun token HF ne doit être ajouté à ce Space, à `config.js` ou au frontend.** Les secrets doivent rester dans la configuration du backend Cloud Run. Les variables et secrets d'un Space Static sont accessibles côté navigateur.
 
-> Important : ce dépôt GitHub sert à versionner le code. Pour la validation du cours, déploie aussi ce projet dans un **Hugging Face Space public**. L'API du cours demande le nom d'utilisateur Hugging Face, l'URL du code du Space (`.../tree/main`) et les réponses produites par l'agent.
+## Architecture
 
-## Fonctionnalités
+```text
+Navigateur
+  └── Space Hugging Face Static (index.html, styles.css, app.js, config.js)
+        └── HTTPS + CORS + Turnstile
+              └── API FastAPI Cloud Run
+                    ├── smolagents + Hugging Face Inference Providers
+                    └── API officielle GAIA du cours
+```
 
-- Agent `smolagents` utilisant un modèle via Hugging Face Inference API.
-- Recherche Web DuckDuckGo, lecture de pages Web et calcul Python.
-- Récupération des questions via l'API GAIA du cours.
-- Téléchargement des fichiers associés lorsqu'ils sont disponibles.
-- Génération, sauvegarde et soumission des réponses.
-- Interface Gradio simple.
+Cloud Run construit le backend avec `Dockerfile` et `backend/requirements.txt`.
 
-## 1. Prérequis
+## Configuration du frontend
 
-- Python 3.10 ou supérieur (Python 3.11 recommandé).
-- Un compte Hugging Face.
-- Un token Hugging Face avec accès à l'Inference Providers / au modèle choisi.
-- Pour le déploiement : un Hugging Face Space public avec SDK Gradio.
+Après le déploiement du backend et la création du Space Static, modifie `config.js` :
 
-## 2. Installation locale
+```js
+window.GAIA_CONFIG = Object.freeze({
+  apiBaseUrl: "https://URL-PUBLIQUE-DU-BACKEND.run.app",
+  turnstileSiteKey: "CLE-PUBLIQUE-TURNSTILE",
+  username: "TON_NOM_HUGGING_FACE",
+});
+```
+
+Ces valeurs sont publiques. **N'y mets jamais `HF_TOKEN` ni la clé secrète Turnstile.**
+
+## Backend Cloud Run
+
+### Prérequis
+
+- Un compte Google Cloud avec la facturation activée et les API Cloud Run / Cloud Build disponibles.
+- `gcloud` configuré pour le projet.
+- Un token HF dont la permission autorise les appels aux Inference Providers.
+- Un widget Cloudflare Turnstile configuré pour le domaine de votre Space.
+- L'URL publique du Space à enregistrer comme `GAIA_AGENT_CODE_URL`.
+
+### Secrets et variables
+
+Ajoute dans Secret Manager, puis référence-les comme secrets Cloud Run :
+
+- `HF_TOKEN` — token Hugging Face pour l'inférence.
+- `TURNSTILE_SECRET_KEY` — clé secrète du widget Turnstile.
+
+Configure les variables d'environnement Cloud Run :
+
+- `GAIA_ALLOWED_USERNAME` — nom HF autorisé à lancer/soumettre pour ce déploiement.
+- `GAIA_AGENT_CODE_URL` — URL du code public, par exemple `https://huggingface.co/spaces/OWNER/SPACE/tree/main`.
+- `CORS_ORIGINS` — origine exacte de l'interface, par exemple `https://OWNER-SPACE.hf.space` (sans chemin).
+- `MODEL_ID` — modèle choisi, compatible avec les providers activés sur le compte.
+- `MAX_STEPS` — nombre d'étapes par question, de 1 à 8; valeur par défaut : 4.
+- `MODEL_TIMEOUT_SECONDS` — délai maximal par requête modèle; valeur par défaut : 60.
+
+### Déployer depuis la racine du dépôt
+
+Le Space doit servir le frontend depuis la racine, et Cloud Run doit construire le backend depuis le même dépôt :
+
+```bash
+gcloud run deploy gaia-agent-api \
+  --source . \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --cpu 1 \
+  --memory 1Gi \
+  --concurrency 1 \
+  --max 1 \
+  --timeout 3600 \
+  --set-env-vars "GAIA_ALLOWED_USERNAME=TON_NOM_HF,GAIA_AGENT_CODE_URL=https://huggingface.co/spaces/OWNER/SPACE/tree/main,CORS_ORIGINS=https://OWNER-SPACE.hf.space,MODEL_ID=Qwen/Qwen2.5-72B-Instruct,MAX_STEPS=4,MODEL_TIMEOUT_SECONDS=60" \
+  --set-secrets "HF_TOKEN=hf-token:latest,TURNSTILE_SECRET_KEY=turnstile-secret:latest"
+```
+
+La commande rend l'API accessible publiquement pour que le navigateur puisse l'appeler. Les routes de génération et de soumission exigent Turnstile, n'autorisent que le nom HF configuré, appliquent une limite d'utilisation en mémoire et empêchent deux générations simultanées dans une instance. Le réglage `--max 1` limite aussi le nombre d'instances; ce n'est pas un substitut à la surveillance des coûts.
+
+Une fois l'URL Cloud Run affichée, reporte-la dans `config.js`, puis pousse le dépôt mis à jour vers GitHub et vers le dépôt du Space Static. Le README racine contient les métadonnées `sdk: static`; aucune commande Python n'est lancée par Hugging Face.
+
+## API navigateur
+
+- `GET /api/health` — état du backend.
+- `GET /api/questions` — questions GAIA officielles.
+- `POST /api/run` — exécution séquentielle des questions, progression en Server-Sent Events.
+- `POST /api/submit` — soumission des 20 réponses à l'API officielle, uniquement après confirmation dans l'interface.
+
+Les soumissions incomplètes, les réponses vides, les identifiants dupliqués/inconnus et les noms d'utilisateur non autorisés sont rejetés. Les réponses peuvent être modifiées dans l'interface et téléchargées dans `answers.json` avant l'envoi.
+
+## Coûts et limites
+
+- Cloud Run dispose d'un quota gratuit mensuel, mais c'est une offre à l'usage, pas un forfait garantissant zéro coût. Un compte de facturation est nécessaire; build, réseau et dépassements peuvent être facturés. Configure des alertes de budget et vérifie la facturation du projet.
+- Les requêtes HTTP Cloud Run sont limitées à 60 minutes. La génération complète garde une connexion ouverte et n'est pas persistée : une coupure de la page ou une interruption du service peut faire perdre les réponses non téléchargées.
+- Les comptes Hugging Face Free n'ont pas de crédit mensuel inclus pour les Inference Providers selon leur tarification actuelle. L'inférence peut donc nécessiter des crédits achetés; héberger gratuitement le backend ne rend pas les appels modèle gratuits.
+- L'API du cours renvoie actuellement 20 questions, mais les cinq fichiers qu'elle annonce répondent `404` à `/files/{task_id}`. L'interface signale les pièces jointes manquantes. Les images et médias audio/vidéo nécessitent en outre un outil multimodal que cette version ne fournit pas.
+- Le score dépend du modèle, des outils, des pièces jointes accessibles et des limites du fournisseur. Le seuil de 30 % n'est pas garanti.
+
+## Développement local
+
+Pour tester le backend séparément :
 
 ```bash
 python -m venv .venv
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-# macOS / Linux
 source .venv/bin/activate
-
-pip install -r requirements.txt
+pip install -r backend/requirements-dev.txt
+cp .env.example .env
+# Éditez .env localement et renseignez les secrets/configurations nécessaires.
+python -m backend
 ```
 
-Copie `.env.example` vers `.env`, puis renseigne `HF_TOKEN`.
-Ne publie jamais ton token dans GitHub.
+Le frontend peut être servi avec `python -m http.server 8000`. Configure `config.js` avec l'URL du backend local et la clé publique Turnstile. Les secrets ne doivent jamais être fournis au serveur statique.
+
+## Tests
 
 ```bash
-python app.py
+python -m unittest discover -s tests -v
+python -m compileall -q backend agent tests
+node --check app.js
+python -m pip check
 ```
 
-## 3. Configuration
-
-Variables d'environnement :
-
-| Variable | Rôle | Valeur par défaut |
-|---|---|---|
-| `HF_TOKEN` | Token Hugging Face pour appeler le modèle | obligatoire |
-| `MODEL_ID` | Identifiant du modèle sur Hugging Face | `Qwen/Qwen2.5-72B-Instruct` |
-| `GAIA_API_URL` | API d'évaluation du cours | `https://agents-course-unit4-scoring.hf.space` |
-| `MAX_STEPS` | Nombre maximal d'étapes de raisonnement de l'agent | `8` |
-| `AGENT_CODE_URL` | URL publique du code du Space | détectée sur HF Spaces si possible |
-
-Le modèle par défaut est un exemple configurable. Si le fournisseur ne le propose pas dans ton compte ou si son accès est indisponible, choisis dans `MODEL_ID` un modèle compatible avec Hugging Face Inference Providers.
-
-## 4. Déploiement du serveur Python sur Render
-
-Si Gradio est indisponible dans les options gratuites de Hugging Face Spaces, tu peux héberger l'application sur un service Python comme Render :
-
-1. Pousse le dépôt sur GitHub.
-2. Dans Render, crée un **Web Service** et connecte le dépôt.
-3. Configure **Build Command** : `pip install -r requirements.txt`.
-4. Configure **Start Command** : `python app.py`.
-5. Choisis le forfait gratuit s'il est proposé, puis ajoute `HF_TOKEN` dans les variables d'environnement du service.
-6. Déploie et ouvre l'URL `onrender.com` fournie.
-
-Le service utilise automatiquement le port fourni par l'hébergeur. Les services gratuits peuvent avoir des limites de disponibilité et de ressources.
-
-### URL de code pour l'évaluation du cours
-
-L'API du cours demande une URL publique Hugging Face Spaces pour le code. L'application accepte cette URL via `AGENT_CODE_URL`. Une Space **Static** ne lance pas le serveur Python : elle peut uniquement héberger des fichiers publics. Pour l'évaluation, vérifie les exigences du cours sur le type de Space accepté, puis ajoute l'URL du code comme variable d'environnement si elle est acceptée. Ne mets jamais `HF_TOKEN` dans un dépôt public.
-
-## 5. Utilisation
-
-Dans l'interface :
-
-1. Vérifie le nom d'utilisateur Hugging Face.
-2. Clique sur **Récupérer les 20 questions**.
-3. Lance la génération des réponses.
-4. Vérifie les réponses et le fichier `answers.json`.
-5. Clique sur **Soumettre à l'évaluation GAIA**.
-
-L'API du cours compare les réponses par **correspondance exacte**. Le résultat peut donc varier selon la formulation. L'agent demande une réponse courte, sans préambule ni texte « FINAL ANSWER ».
-
-## 6. Structure
-
-```text
-AI-Agent-GAIA-HuggingFace/
-├── app.py
-├── requirements.txt
-├── README.md
-├── .env.example
-├── .gitignore
-└── agent/
-    ├── __init__.py
-    ├── gaia_api.py
-    ├── gaia_agent.py
-    └── file_utils.py
-```
-
-## 7. Limites et améliorations possibles
-
-Ce dépôt est un socle de départ, pas une garantie de score. Le seuil officiel est de **30 % ou plus** sur les 20 questions. Il faudra lancer l'évaluation, analyser les erreurs, puis améliorer les outils et les instructions de l'agent.
-
-- Les questions peuvent nécessiter des fichiers ou des outils spécialisés.
-- Les limites d'utilisation des modèles et fournisseurs peuvent évoluer.
-- N'ajoute jamais de token, mot de passe ou secret dans le code ou dans le dépôt public.
-- Respecte les conditions d'utilisation du cours et du benchmark.
+Les tests automatisés utilisent des doubles pour la génération et la soumission; ils n'appellent pas le modèle et ne modifient pas le classement. Un test d'intégration séparé peut interroger `GET /api/questions`. Aucun test local ne remplace la vérification des secrets, CORS et quotas après déploiement.

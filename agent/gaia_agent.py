@@ -65,6 +65,7 @@ def build_agent():
     model = InferenceClientModel(
         model_id=model_id,
         token=token,
+        timeout=int(os.getenv("MODEL_TIMEOUT_SECONDS", "60")),
         max_tokens=1200,
     )
     tools = [
@@ -73,7 +74,9 @@ def build_agent():
         search_wikipedia,
         calculator,
     ]
-    max_steps = int(os.getenv("MAX_STEPS", "8"))
+    max_steps = int(os.getenv("MAX_STEPS", "4"))
+    if not 1 <= max_steps <= 8:
+        raise ValueError("MAX_STEPS doit être compris entre 1 et 8.")
     return CodeAgent(
         tools=tools,
         model=model,

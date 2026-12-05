@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101a2d">
+    <meta name="description" content="Interface statique pour l'agent du projet final GAIA du Hugging Face Agents Course.">
+    <title>GAIA Research Agent</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="config.js"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="GAIA Research Agent, accueil">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span>GAIA <span class="brand-muted">RESEARCH AGENT</span></span>
+      </a>
+      <span class="course-tag">HUGGING FACE · UNIT 4</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse"></span> AGENT BENCHMARK · LEVEL 1</p>
+          <h1>Research carefully.<br><span>Answer precisely.</span></h1>
+          <p class="hero-description">
+            Un agent de recherche pour les questions GAIA du projet final Hugging Face Agents Course.
+            Les réponses sont générées par un backend Python séparé.
+          </p>
+          <div class="hero-meta">
+            <span><span class="meta-dot"></span> 20 questions officielles</span>
+            <span>Python · smolagents · HF Inference</span>
+          </div>
+        </div>
+        <div class="hero-graphic" aria-hidden="true">
+          <div class="orbit orbit-one"></div>
+          <div class="orbit orbit-two"></div>
+          <div class="orbit-core"><span>GAIA</span><small>AGENT</small></div>
+          <span class="orbit-point point-one"></span>
+          <span class="orbit-point point-two"></span>
+          <span class="orbit-point point-three"></span>
+        </div>
+      </section>
+
+      <section class="workspace" aria-labelledby="workspace-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">WORKSPACE</p>
+            <h2 id="workspace-title">Évaluation GAIA</h2>
+          </div>
+          <span class="privacy-note"><span aria-hidden="true">◆</span> Votre token reste côté serveur</span>
+        </div>
+
+        <div class="control-panel">
+          <label class="field-label" for="username">Nom d’utilisateur Hugging Face</label>
+          <div class="controls-row">
+            <input id="username" name="username" type="text" autocomplete="username" placeholder="ex. asjuni" maxlength="96">
+            <button id="load-button" class="button button-secondary" type="button">Récupérer les questions</button>
+            <button id="run-button" class="button button-primary" type="button" disabled>
+              <span class="button-icon" aria-hidden="true">▶</span> Lancer l’agent
+            </button>
+          </div>
+          <div id="turnstile-container" class="captcha-slot" aria-label="Vérification anti-abus"></div>
+          <p id="status" class="status" role="status" aria-live="polite">
+            Configurez le backend dans <code>config.js</code> pour commencer.
+          </p>
+          <div id="progress-wrap" class="progress-wrap" hidden>
+            <div class="progress-caption"><span id="progress-label">Préparation…</span><span id="progress-count">0 / 0</span></div>
+            <div class="progress-track"><div id="progress-bar" class="progress-bar"></div></div>
+          </div>
+        </div>
+
+        <div class="results-grid">
+          <section class="result-card" aria-labelledby="questions-title">
+            <div class="card-heading">
+              <div><p class="eyebrow">BENCHMARK</p><h3 id="questions-title">Questions</h3></div>
+              <span id="question-count" class="count-badge">—</span>
+            </div>
+            <div id="questions-list" class="questions-list empty-state">
+              Les questions officielles apparaîtront ici.
+            </div>
+          </section>
+
+          <section class="result-card" aria-labelledby="answers-title">
+            <div class="card-heading">
+              <div><p class="eyebrow">AGENT OUTPUT</p><h3 id="answers-title">Réponses</h3></div>
+              <span id="answer-count" class="count-badge">—</span>
+            </div>
+            <div id="answers-list" class="answers-list empty-state">
+              Lancez l’agent pour générer les réponses.
+            </div>
+            <div id="warnings" class="warnings" hidden></div>
+            <div class="answer-actions">
+              <button id="download-button" class="button button-secondary" type="button" disabled>Télécharger answers.json</button>
+              <button id="submit-button" class="button button-submit" type="button" disabled>
+                Soumettre à l’évaluateur GAIA <span aria-hidden="true">↗</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <section id="score-panel" class="score-panel" aria-live="polite" hidden>
+          <div class="score-mark" aria-hidden="true">✓</div>
+          <div><p class="eyebrow">RÉSULTAT DE L’ÉVALUATION</p><h3 id="score-title">Soumission traitée</h3><p id="score-message"></p></div>
+          <div class="score-value"><strong id="score-value">—</strong><span>score</span></div>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span>Projet pédagogique · Hugging Face Agents Course Unit 4</span>
+      <span>Les pièces jointes GAIA peuvent être indisponibles ou nécessiter des outils multimodaux.</span>
+    </footer>
+  </body>
+</html>
