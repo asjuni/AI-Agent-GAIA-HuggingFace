@@ -111,9 +111,9 @@ def submit_answers(username, answers):
 
 
 def make_ui():
-    state_questions = gr.State([])
-    state_answers = gr.State([])
     with gr.Blocks(title="GAIA Agent – Hugging Face Course") as demo:
+        state_questions = gr.State([])
+        state_answers = gr.State([])
         gr.Markdown(
             "# 🤖 GAIA Agent – Hugging Face Agents Course\n"
             "Agent expérimental pour le projet final Unit 4. "
