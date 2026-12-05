@@ -34,6 +34,7 @@
   let captchaWidgetId = null;
   let captchaToken = "";
   let operationInProgress = false;
+  let backendReady = false;
 
   if (expectedUsername) elements.username.value = expectedUsername;
 
@@ -44,8 +45,9 @@
 
   function setBusy(busy) {
     operationInProgress = busy;
-    elements.load.disabled = busy || !apiBase;
-    elements.run.disabled = busy || !apiBase || !questions.length || !captchaToken;
+    elements.load.disabled = busy || !apiBase || !backendReady;
+    elements.run.disabled =
+      busy || !apiBase || !backendReady || !questions.length || !captchaToken;
     elements.submit.disabled = busy || !canSubmitAnswers() || !captchaToken;
     elements.download.disabled = busy || !answers.length;
   }
@@ -53,6 +55,7 @@
   function canSubmitAnswers() {
     return Boolean(
       apiBase &&
+      backendReady &&
       answers.length &&
       answers.every((answer) => answer.submitted_answer.trim()),
     );
@@ -79,7 +82,7 @@
         },
       });
     } catch (error) {
-      throw new Error("Backend inaccessible. Vérifiez son URL et sa disponibilité.");
+      throw new Error("Backend inaccessible. Vérifiez son URL, le CORS et sa disponibilité.");
     }
     if (!response.ok) {
       let detail = `Erreur HTTP ${response.status}`;
@@ -205,14 +208,16 @@
   }
 
   function parseSseEvents(buffer) {
-    const parts = buffer.split("\n\n");
+    const parts = buffer.split(/\r?\n\r?\n/);
     const remaining = parts.pop() || "";
     const events = [];
     for (const part of parts) {
-      const dataLine = part.split("\n").find((line) => line.startsWith("data:"));
-      if (!dataLine) continue;
+      const dataLines = part
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("data:"));
+      if (!dataLines.length) continue;
       try {
-        events.push(JSON.parse(dataLine.slice(5).trim()));
+        events.push(JSON.parse(dataLines.map((line) => line.slice(5).trim()).join("\n")));
       } catch {
         throw new Error("Le backend a renvoyé un événement illisible.");
       }
@@ -246,11 +251,48 @@
         method: "POST",
         body: JSON.stringify({ username, turnstile_token: turnstileToken }),
       });
+      if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
+        throw new Error("Le backend n’a pas renvoyé le flux de progression attendu.");
+      }
       if (!response.body) throw new Error("Le navigateur ne permet pas de lire la progression du backend.");
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
       let completed = false;
+
+      const handleEvent = (event) => {
+        if (event.type === "started") {
+          elements.progressCount.textContent = `0 / ${event.total}`;
+        } else if (event.type === "progress") {
+          const count = Number(event.completed) || 0;
+          const total = Number(event.total) || questions.length;
+          elements.progressBar.style.width = `${Math.min(100, (count / total) * 100)}%`;
+          elements.progressCount.textContent = `${count} / ${total}`;
+          elements.progressLabel.textContent = `Question ${count} traitée`;
+          answers = questions.slice(0, count).map((question) => ({
+            task_id: String(question.task_id),
+            submitted_answer: "",
+          }));
+          const answerIndex = answers.findIndex((answer) => answer.task_id === event.task_id);
+          if (answerIndex >= 0) answers[answerIndex].submitted_answer = event.answer || "";
+          renderAnswers(answers);
+        } else if (event.type === "complete") {
+          answers = event.answers || [];
+          renderAnswers(answers);
+          renderWarnings(event.warnings || []);
+          completed = true;
+          elements.progressBar.style.width = "100%";
+          elements.progressLabel.textContent = "Traitement terminé";
+          setStatus(
+            event.errors?.length
+              ? `Traitement terminé avec ${event.errors.length} erreur(s). Vérifiez les réponses avant soumission.`
+              : "Toutes les questions ont été traitées. Vérifiez les réponses avant soumission.",
+            event.errors?.length ? "error" : "success",
+          );
+        } else if (event.type === "error") {
+          throw new Error(event.message || "Le traitement a échoué.");
+        }
+      };
 
       while (true) {
         const { value, done } = await reader.read();
@@ -258,39 +300,12 @@
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseSseEvents(buffer);
         buffer = parsed.remaining;
-        for (const event of parsed.events) {
-          if (event.type === "started") {
-            elements.progressCount.textContent = `0 / ${event.total}`;
-          } else if (event.type === "progress") {
-            const count = Number(event.completed) || 0;
-            const total = Number(event.total) || questions.length;
-            elements.progressBar.style.width = `${Math.min(100, (count / total) * 100)}%`;
-            elements.progressCount.textContent = `${count} / ${total}`;
-            elements.progressLabel.textContent = `Question ${count} traitée`;
-            answers = questions.slice(0, count).map((question) => ({
-              task_id: String(question.task_id),
-              submitted_answer: "",
-            }));
-            const answerIndex = answers.findIndex((answer) => answer.task_id === event.task_id);
-            if (answerIndex >= 0) answers[answerIndex].submitted_answer = event.answer || "";
-            renderAnswers(answers);
-          } else if (event.type === "complete") {
-            answers = event.answers || [];
-            renderAnswers(answers);
-            renderWarnings(event.warnings || []);
-            completed = true;
-            elements.progressBar.style.width = "100%";
-            elements.progressLabel.textContent = "Traitement terminé";
-            setStatus(
-              event.errors?.length
-                ? `Traitement terminé avec ${event.errors.length} erreur(s). Vérifiez les réponses avant soumission.`
-                : "Toutes les questions ont été traitées. Vérifiez les réponses avant soumission.",
-              event.errors?.length ? "error" : "success",
-            );
-          } else if (event.type === "error") {
-            throw new Error(event.message || "Le traitement a échoué.");
-          }
-        }
+        for (const event of parsed.events) handleEvent(event);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) {
+        const finalEvents = parseSseEvents(`${buffer}\n\n`).events;
+        for (const event of finalEvents) handleEvent(event);
       }
       if (!completed) throw new Error("Le backend a interrompu le traitement avant son terme.");
     } catch (error) {
@@ -343,8 +358,34 @@
   elements.submit.addEventListener("click", submitAnswers);
   elements.download.addEventListener("click", downloadAnswers);
 
-  if (!apiBase) setStatus("Configurez apiBaseUrl dans config.js après le déploiement du backend.");
-  else if (!turnstileSiteKey) setStatus("Configurez la clé publique Turnstile dans config.js.");
+  async function checkBackend() {
+    if (!apiBase) {
+      setStatus("Configurez apiBaseUrl dans config.js.", "error");
+      setBusy(false);
+      return;
+    }
+
+    setBusy(true);
+    setStatus("Vérification de la connexion au backend…");
+    try {
+      const response = await apiFetch("/api/health");
+      const result = await response.json();
+      if (result.status !== "ok") {
+        throw new Error("Le backend a renvoyé un état inattendu.");
+      }
+      backendReady = true;
+      setStatus("Backend connecté. Récupérez les questions GAIA pour commencer.", "success");
+    } catch (error) {
+      backendReady = false;
+      setStatus(error.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (apiBase && !turnstileSiteKey) {
+    setStatus("Backend configuré. Ajoutez la clé publique Turnstile pour lancer et soumettre.");
+  }
   if (expectedUsername) elements.username.readOnly = true;
 
   function renderCaptcha() {
@@ -353,7 +394,8 @@
       sitekey: turnstileSiteKey,
       callback(token) {
         captchaToken = token;
-        elements.run.disabled = !apiBase || !questions.length || operationInProgress;
+        elements.run.disabled =
+          !apiBase || !backendReady || !questions.length || operationInProgress;
         elements.submit.disabled =
           operationInProgress || !canSubmitAnswers();
       },
@@ -370,6 +412,7 @@
   }
 
   window.addEventListener("load", renderCaptcha);
+  checkBackend();
   const captchaWait = window.setInterval(() => {
     if (window.turnstile) {
       renderCaptcha();
