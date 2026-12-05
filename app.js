@@ -35,6 +35,7 @@
   let captchaToken = "";
   let operationInProgress = false;
   let backendReady = false;
+  let activeRunReader = null;
 
   if (expectedUsername) elements.username.value = expectedUsername;
 
@@ -256,6 +257,7 @@
       }
       if (!response.body) throw new Error("Le navigateur ne permet pas de lire la progression du backend.");
       const reader = response.body.getReader();
+      activeRunReader = reader;
       const decoder = new TextDecoder();
       let buffer = "";
       let completed = false;
@@ -279,7 +281,13 @@
         } else if (event.type === "complete") {
           answers = event.answers || [];
           renderAnswers(answers);
-          renderWarnings(event.warnings || []);
+          renderWarnings([
+            ...(event.warnings || []),
+            ...(event.errors || []).map((item) => ({
+              task_id: item.task_id,
+              message: `Erreur de génération (${item.error}).`,
+            })),
+          ]);
           completed = true;
           elements.progressBar.style.width = "100%";
           elements.progressLabel.textContent = "Traitement terminé";
@@ -309,8 +317,13 @@
       }
       if (!completed) throw new Error("Le backend a interrompu le traitement avant son terme.");
     } catch (error) {
+      if (activeRunReader) {
+        await activeRunReader.cancel().catch(() => {});
+        activeRunReader = null;
+      }
       setStatus(error.message, "error");
     } finally {
+      activeRunReader = null;
       setBusy(false);
     }
   }
@@ -374,7 +387,12 @@
         throw new Error("Le backend a renvoyé un état inattendu.");
       }
       backendReady = true;
-      setStatus("Backend connecté. Récupérez les questions GAIA pour commencer.", "success");
+      setStatus(
+        turnstileSiteKey
+          ? "Backend connecté. Récupérez les questions GAIA pour commencer."
+          : "Backend connecté. La clé publique Turnstile manque : lancement et soumission indisponibles.",
+        turnstileSiteKey ? "success" : "error",
+      );
     } catch (error) {
       backendReady = false;
       setStatus(error.message, "error");
@@ -383,9 +401,6 @@
     }
   }
 
-  if (apiBase && !turnstileSiteKey) {
-    setStatus("Backend configuré. Ajoutez la clé publique Turnstile pour lancer et soumettre.");
-  }
   if (expectedUsername) elements.username.readOnly = true;
 
   function renderCaptcha() {

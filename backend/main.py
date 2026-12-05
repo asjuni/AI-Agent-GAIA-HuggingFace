@@ -36,14 +36,22 @@ MAX_ANSWER_LENGTH = 2000
 RATE_WINDOW_SECONDS = 60 * 60
 MAX_RUNS_PER_WINDOW = 10
 MAX_SUBMISSIONS_PER_WINDOW = 3
+STATIC_SPACE_ORIGIN = "https://yameundjeu-ai-agent-gaia.static.hf.space"
 
 
 def configured_origins() -> list[str]:
     values = os.getenv(
         "CORS_ORIGINS",
-        "http://localhost:7860,http://127.0.0.1:7860",
+        "http://localhost:8000,http://127.0.0.1:8000",
     )
-    return [origin.strip().rstrip("/") for origin in values.split(",") if origin.strip()]
+    origins = [
+        origin.strip().rstrip("/")
+        for origin in values.split(",")
+        if origin.strip()
+    ]
+    if STATIC_SPACE_ORIGIN not in origins:
+        origins.append(STATIC_SPACE_ORIGIN)
+    return origins
 
 
 app = FastAPI(title="GAIA Agent API", version="1.0.0")

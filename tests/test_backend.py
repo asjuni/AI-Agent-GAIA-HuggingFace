@@ -21,6 +21,22 @@ class BackendAPITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_static_space_origin_passes_run_preflight(self):
+        response = self.client.options(
+            "/api/run",
+            headers={
+                "Origin": main.STATIC_SPACE_ORIGIN,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.headers["access-control-allow-origin"],
+            main.STATIC_SPACE_ORIGIN,
+        )
+
     @patch("backend.main.GaiaClient")
     def test_questions_endpoint_uses_gaia_client(self, client_class):
         expected = [{"task_id": "task-1", "question": "Question test"}]

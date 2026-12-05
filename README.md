@@ -17,7 +17,7 @@ Interface statique Hugging Face pour le projet final Hugging Face Agents Course 
 
 ```text
 Navigateur
-  └── Space Hugging Face Static (index.html, styles.css, app.js, config.js)
+  └── Space Hugging Face Static (index.html, style.css, app.js, config.js)
         └── HTTPS + CORS + Turnstile
               └── API FastAPI Cloud Run
                     ├── smolagents + Hugging Face Inference Providers
@@ -61,7 +61,7 @@ Configure les variables d'environnement Cloud Run :
 
 - `GAIA_ALLOWED_USERNAME` — nom HF autorisé à lancer/soumettre pour ce déploiement.
 - `GAIA_AGENT_CODE_URL` — URL du code public, par exemple `https://huggingface.co/spaces/OWNER/SPACE/tree/main`.
-- `CORS_ORIGINS` — origine exacte de l'interface, par exemple `https://OWNER-SPACE.hf.space` (sans chemin).
+- `CORS_ORIGINS` — origines additionnelles autorisées, séparées par des virgules. Le backend autorise également le Space `https://yameundjeu-ai-agent-gaia.static.hf.space`.
 - `MODEL_ID` — modèle choisi, compatible avec les providers activés sur le compte.
 - `MAX_STEPS` — nombre d'étapes par question, de 1 à 8; valeur par défaut : 4.
 - `MODEL_TIMEOUT_SECONDS` — délai maximal par requête modèle; valeur par défaut : 60.
@@ -80,7 +80,7 @@ gcloud run deploy gaia-agent-api \
   --concurrency 1 \
   --max 1 \
   --timeout 3600 \
-  --set-env-vars "GAIA_ALLOWED_USERNAME=TON_NOM_HF,GAIA_AGENT_CODE_URL=https://huggingface.co/spaces/OWNER/SPACE/tree/main,CORS_ORIGINS=https://OWNER-SPACE.hf.space,MODEL_ID=Qwen/Qwen2.5-72B-Instruct,MAX_STEPS=4,MODEL_TIMEOUT_SECONDS=60" \
+  --set-env-vars "GAIA_ALLOWED_USERNAME=TON_NOM_HF,GAIA_AGENT_CODE_URL=https://huggingface.co/spaces/OWNER/SPACE/tree/main,CORS_ORIGINS=https://yameundjeu-ai-agent-gaia.static.hf.space,MODEL_ID=Qwen/Qwen2.5-72B-Instruct,MAX_STEPS=4,MODEL_TIMEOUT_SECONDS=60" \
   --set-secrets "HF_TOKEN=hf-token:latest,TURNSTILE_SECRET_KEY=turnstile-secret:latest"
 ```
 
