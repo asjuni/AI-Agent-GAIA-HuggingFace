@@ -77,6 +77,7 @@ input::placeholder { color: #71819b; }
 .button-secondary { border-color: var(--line); color: #c5d3e8; background: rgba(255,255,255,.025); }
 .button-primary { color: #071519; background: linear-gradient(110deg, var(--cyan), #81e3c2); }
 .button-icon { margin-right: 6px; font-size: 9px; }
+.captcha-label { margin: 16px 0 0; }
 .captcha-slot { min-height: 0; margin-top: 10px; }
 .captcha-slot:not(:empty) { min-height: 65px; }
 .status { min-height: 20px; margin: 10px 0 0; color: var(--muted); font-size: 12px; }

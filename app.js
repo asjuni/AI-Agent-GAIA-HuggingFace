@@ -47,10 +47,19 @@
   function setBusy(busy) {
     operationInProgress = busy;
     elements.load.disabled = busy || !apiBase || !backendReady;
-    elements.run.disabled =
-      busy || !apiBase || !backendReady || !questions.length || !captchaToken;
-    elements.submit.disabled = busy || !canSubmitAnswers() || !captchaToken;
+    updateActionButtons();
     elements.download.disabled = busy || !answers.length;
+  }
+
+  function updateActionButtons() {
+    elements.run.disabled =
+      operationInProgress ||
+      !apiBase ||
+      !backendReady ||
+      !questions.length ||
+      !captchaToken;
+    elements.submit.disabled =
+      operationInProgress || !canSubmitAnswers() || !captchaToken;
   }
 
   function canSubmitAnswers() {
@@ -66,6 +75,7 @@
     if (!captchaToken) throw new Error("Terminez d’abord la vérification anti-abus.");
     const token = captchaToken;
     captchaToken = "";
+    updateActionButtons();
     if (window.turnstile && captchaWidgetId !== null) {
       window.turnstile.reset(captchaWidgetId);
     }
@@ -151,15 +161,13 @@
       textarea.value = item.submitted_answer || "";
       textarea.addEventListener("input", () => {
         answers[index].submitted_answer = textarea.value;
-        elements.submit.disabled =
-          operationInProgress || !canSubmitAnswers() || !captchaToken;
+        updateActionButtons();
       });
       meta.append(number, id);
       article.append(meta, textarea);
       elements.answers.append(article);
     }
-    elements.submit.disabled =
-      operationInProgress || !canSubmitAnswers() || !captchaToken;
+    updateActionButtons();
     elements.download.disabled = operationInProgress;
   }
 
@@ -199,7 +207,6 @@
       if (!Array.isArray(result)) throw new Error("Format inattendu pour les questions.");
       questions = result;
       renderQuestions(questions);
-      elements.run.disabled = !questions.length;
       setStatus(`${questions.length} questions récupérées depuis l’API officielle GAIA.`, "success");
     } catch (error) {
       setStatus(error.message, "error");
@@ -388,10 +395,12 @@
       }
       backendReady = true;
       setStatus(
-        turnstileSiteKey
-          ? "Backend connecté. Récupérez les questions GAIA pour commencer."
-          : "Backend connecté. La clé publique Turnstile manque : lancement et soumission indisponibles.",
-        turnstileSiteKey ? "success" : "error",
+        !turnstileSiteKey
+          ? "Backend connecté. La clé publique Turnstile manque dans config.js : lancement et soumission indisponibles."
+          : captchaWidgetId === null
+            ? "Backend connecté, mais le widget Turnstile n’est pas disponible. Vérifiez le script Cloudflare et la configuration du domaine."
+            : "Backend connecté. Récupérez les questions GAIA pour commencer.",
+        turnstileSiteKey && captchaWidgetId !== null ? "success" : "error",
       );
     } catch (error) {
       backendReady = false;
@@ -404,34 +413,45 @@
   if (expectedUsername) elements.username.readOnly = true;
 
   function renderCaptcha() {
-    if (!apiBase || !turnstileSiteKey || !window.turnstile || captchaWidgetId !== null) return;
-    captchaWidgetId = window.turnstile.render(elements.captcha, {
-      sitekey: turnstileSiteKey,
-      callback(token) {
-        captchaToken = token;
-        elements.run.disabled =
-          !apiBase || !backendReady || !questions.length || operationInProgress;
-        elements.submit.disabled =
-          operationInProgress || !canSubmitAnswers();
-      },
-      "expired-callback"() {
-        captchaToken = "";
-        elements.run.disabled = true;
-        elements.submit.disabled = true;
-      },
-      "error-callback"() {
-        captchaToken = "";
-        setStatus("La vérification anti-abus n’a pas pu être chargée.", "error");
-      },
-    });
+    if (!turnstileSiteKey || captchaWidgetId !== null) return;
+    if (!window.turnstile) {
+      setStatus("Le script Cloudflare Turnstile n’a pas pu être chargé.", "error");
+      return;
+    }
+
+    try {
+      captchaWidgetId = window.turnstile.render(elements.captcha, {
+        sitekey: turnstileSiteKey,
+        "refresh-expired": "auto",
+        callback(token) {
+          captchaToken = typeof token === "string" ? token : "";
+          updateActionButtons();
+        },
+        "expired-callback"() {
+          captchaToken = "";
+          updateActionButtons();
+        },
+        "timeout-callback"() {
+          captchaToken = "";
+          updateActionButtons();
+        },
+        "error-callback"() {
+          captchaToken = "";
+          updateActionButtons();
+          setStatus("La vérification anti-abus a échoué. Rechargez le widget et réessayez.", "error");
+        },
+        "unsupported-callback"() {
+          captchaToken = "";
+          updateActionButtons();
+          setStatus("Ce navigateur ne prend pas en charge la vérification Turnstile.", "error");
+        },
+      });
+    } catch (error) {
+      console.error("Could not render the Turnstile widget.", error);
+      setStatus("Impossible d’afficher Turnstile. Vérifiez la Site Key publique et le hostname configuré dans Cloudflare.", "error");
+    }
   }
 
-  window.addEventListener("load", renderCaptcha);
+  renderCaptcha();
   checkBackend();
-  const captchaWait = window.setInterval(() => {
-    if (window.turnstile) {
-      renderCaptcha();
-      window.clearInterval(captchaWait);
-    }
-  }, 250);
 })();

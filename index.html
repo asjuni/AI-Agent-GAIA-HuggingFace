@@ -8,7 +8,7 @@
     <title>GAIA Research Agent</title>
     <link rel="stylesheet" href="style.css">
     <script src="config.js"></script>
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -62,7 +62,8 @@
               <span class="button-icon" aria-hidden="true">▶</span> Lancer l’agent
             </button>
           </div>
-          <div id="turnstile-container" class="captcha-slot" aria-label="Vérification anti-abus"></div>
+          <p id="turnstile-label" class="field-label captcha-label">Vérification anti-abus requise</p>
+          <div id="turnstile-container" class="captcha-slot" role="group" aria-labelledby="turnstile-label"></div>
           <p id="status" class="status" role="status" aria-live="polite">
             Configurez le backend dans <code>config.js</code> pour commencer.
           </p>

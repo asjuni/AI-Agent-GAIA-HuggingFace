@@ -39,6 +39,7 @@ window.GAIA_CONFIG = Object.freeze({
 ```
 
 Ces valeurs sont publiques. **N'y mets jamais `HF_TOKEN` ni la clé secrète Turnstile.**
+Dans Cloudflare, configure le hostname `yameundjeu-ai-agent-gaia.static.hf.space` pour le widget, puis renseigne sa Site Key publique dans `turnstileSiteKey`. Le navigateur ne crée pas de token factice : le lancement et la soumission restent désactivés jusqu'à la validation du widget.
 
 ## Backend Cloud Run
 
@@ -47,7 +48,7 @@ Ces valeurs sont publiques. **N'y mets jamais `HF_TOKEN` ni la clé secrète Tur
 - Un compte Google Cloud avec la facturation activée et les API Cloud Run / Cloud Build disponibles.
 - `gcloud` configuré pour le projet.
 - Un token HF dont la permission autorise les appels aux Inference Providers.
-- Un widget Cloudflare Turnstile configuré pour le domaine de votre Space.
+- Un widget Cloudflare Turnstile configuré pour `yameundjeu-ai-agent-gaia.static.hf.space` (hostname du Space Static ; `huggingface.co/spaces/...` est seulement l'URL de présentation).
 - L'URL publique du Space à enregistrer comme `GAIA_AGENT_CODE_URL`.
 
 ### Secrets et variables
